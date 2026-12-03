@@ -2,7 +2,12 @@ import simpleGit from 'simple-git';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SyncthisConfig } from '../../src/config.js';
 import type { Logger } from '../../src/logger.js';
-import { GIT_BLOCK_TIMEOUT_MS, runSyncCycle } from '../../src/sync.js';
+import {
+  describePullFailure,
+  GIT_BLOCK_TIMEOUT_MS,
+  runSyncCycle,
+  summarizeGitError,
+} from '../../src/sync.js';
 
 const mockGit = vi.hoisted(() => ({
   raw: vi.fn(),
@@ -410,5 +415,62 @@ describe('runSyncCycle – ask strategy', () => {
 
     expect(result.status).toBe('conflict');
     expect(mockResolveInteractive).not.toHaveBeenCalled();
+  });
+});
+
+describe('describePullFailure', () => {
+  it('reports a block timeout as an aborted git command', () => {
+    const msg = describePullFailure(new Error('block timeout reached'));
+    expect(msg).toContain('no output for 120s');
+    expect(msg).not.toContain('Network unreachable');
+  });
+
+  it('reports missing HTTPS credentials as authentication failure', () => {
+    const msg = describePullFailure(
+      new Error(
+        "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n",
+      ),
+    );
+    expect(msg).toContain('Authentication failed');
+    expect(msg).toContain("could not read Username for 'https://github.com'");
+  });
+
+  it('reports SSH permission errors as authentication failure', () => {
+    const msg = describePullFailure(
+      new Error(
+        'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.',
+      ),
+    );
+    expect(msg).toContain('Authentication failed');
+  });
+
+  it('reports DNS failures as network unreachable with the git error', () => {
+    const msg = describePullFailure(
+      new Error(
+        "fatal: unable to access 'https://github.com/u/r.git/': Could not resolve host: github.com\n",
+      ),
+    );
+    expect(msg).toContain('Network unreachable');
+    expect(msg).toContain('Could not resolve host: github.com');
+  });
+
+  it('logs unknown errors verbatim instead of claiming a network problem', () => {
+    const msg = describePullFailure(new Error("fatal: couldn't find remote ref main"));
+    expect(msg).toBe("Pull failed: fatal: couldn't find remote ref main. Will retry next cycle.");
+  });
+});
+
+describe('summarizeGitError', () => {
+  it('prefers fatal/error lines and joins them', () => {
+    expect(summarizeGitError(new Error('hint: foo\nfatal: one\nerror: two\n'))).toBe(
+      'fatal: one | error: two',
+    );
+  });
+
+  it('falls back to all lines and truncates long messages', () => {
+    const long = 'x'.repeat(400);
+    const summary = summarizeGitError(long);
+    expect(summary).toHaveLength(301);
+    expect(summary.endsWith('…')).toBe(true);
   });
 });

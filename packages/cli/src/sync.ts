@@ -23,6 +23,61 @@ function toLocalISOString(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
+const AUTH_ERROR_PATTERNS = [
+  /could not read (username|password)/i,
+  /terminal prompts disabled/i,
+  /authentication failed/i,
+  /permission denied \(publickey/i,
+  /requested url returned error: 40[13]/i,
+  /invalid username or (password|token)/i,
+];
+
+const NETWORK_ERROR_PATTERNS = [
+  /could not resolve host/i,
+  /could not resolve hostname/i,
+  /failed to connect/i,
+  /connection (timed out|refused|reset)/i,
+  /operation timed out/i,
+  /network is unreachable/i,
+  /no route to host/i,
+  /ssl_connect|ssl_error|tls connection/i,
+  /the remote end hung up unexpectedly/i,
+  /could not read from remote repository/i,
+];
+
+const MAX_ERROR_DETAIL_LENGTH = 300;
+
+/** Condenses a git error into a single log-friendly line, preferring fatal:/error: lines. */
+export function summarizeGitError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const lines = raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const relevant = lines.filter((line) => /^(fatal|error):/i.test(line));
+  const summary = (relevant.length > 0 ? relevant : lines).join(' | ') || 'unknown error';
+  return summary.length > MAX_ERROR_DETAIL_LENGTH
+    ? `${summary.slice(0, MAX_ERROR_DETAIL_LENGTH)}…`
+    : summary;
+}
+
+/** Builds the log message for a failed pull, naming the likely cause and the git error. */
+export function describePullFailure(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const detail = summarizeGitError(err);
+
+  if (/block timeout reached/i.test(raw)) {
+    return `Pull failed: git produced no output for ${GIT_BLOCK_TIMEOUT_MS / 1000}s and was aborted (stalled connection or git waiting for credentials). Will retry next cycle.`;
+  }
+  if (AUTH_ERROR_PATTERNS.some((pattern) => pattern.test(raw))) {
+    return `Pull failed: Authentication failed (${detail}). Check the credential helper or SSH key available to syncthis. Will retry next cycle.`;
+  }
+  if (NETWORK_ERROR_PATTERNS.some((pattern) => pattern.test(raw))) {
+    return `Pull failed: Network unreachable (${detail}). Will retry next cycle.`;
+  }
+  return `Pull failed: ${detail}. Will retry next cycle.`;
+}
+
 function hasConflictMarkers(porcelainOutput: string): boolean {
   return porcelainOutput
     .split('\n')
@@ -166,7 +221,7 @@ export async function runSyncCycle(
       );
       return { status: 'conflict', error: String(err), filesChanged };
     }
-    logger.warn('Pull failed: Network unreachable. Will retry next cycle.');
+    logger.warn(describePullFailure(err));
     return { status: 'network-error', error: String(err), filesChanged };
   }
 
