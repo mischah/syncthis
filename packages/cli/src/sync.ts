@@ -49,7 +49,8 @@ const MAX_ERROR_DETAIL_LENGTH = 300;
 
 /** Condenses a git error into a single log-friendly line, preferring fatal:/error: lines. */
 export function summarizeGitError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err);
+  // String(err) of an Error starts with "Error: ", which adds nothing to the git message.
+  const raw = err instanceof Error ? err.message : String(err).replace(/^Error:\s*/, '');
   const lines = raw
     .split('\n')
     .map((line) => line.trim())

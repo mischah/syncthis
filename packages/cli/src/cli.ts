@@ -5,6 +5,7 @@ import { handleInit } from './commands/init.js';
 import { handleResolve } from './commands/resolve.js';
 import { handleStart } from './commands/start.js';
 import { handleStatus } from './commands/status.js';
+import { handleSync } from './commands/sync.js';
 import { printJsonError } from './json-output.js';
 
 function flagExplicitlyPassed(name: string): boolean {
@@ -64,6 +65,17 @@ const COMMAND_HELP: Record<string, string> = {
   Options
     --all       Stop all registered services
     --label     Custom service name
+    --path      Target directory (default: current directory)
+`,
+  sync: `
+  Usage
+    $ syncthis sync [options]
+
+  Sync now instead of waiting for the next scheduled cycle. If the background
+  service is running, it runs the cycle; otherwise syncthis syncs directly.
+
+  Options
+    --all       Sync all registered services
     --path      Target directory (default: current directory)
 `,
   status: `
@@ -150,6 +162,9 @@ const cli = meow(
       --all               Stop all registered services
       --label             Custom service name
 
+      sync            Sync now instead of waiting for the schedule
+      --all               Sync all registered services
+
       status          Show sync and service status
       --all               Show overview of all registered services
       --label             Custom service name
@@ -185,6 +200,8 @@ const cli = meow(
     $ syncthis start --foreground
     $ syncthis start --all
     $ syncthis stop --all
+    $ syncthis sync
+    $ syncthis sync --all
     $ syncthis status --all
     $ syncthis resolve --path ~/vault
     $ syncthis logs --follow
@@ -250,7 +267,7 @@ if (cli.flags.json) {
 
 // --all validation
 if (cli.flags.all) {
-  const allSupportedCommands = ['start', 'stop', 'uninstall', 'status', 'health'];
+  const allSupportedCommands = ['start', 'stop', 'sync', 'uninstall', 'status', 'health'];
   if (command === undefined || !allSupportedCommands.includes(command)) {
     if (cli.flags.json) {
       printJsonError(
@@ -330,6 +347,20 @@ try {
         console.error(`Error: ${(err as Error).message}`);
         process.exit(1);
       }
+      break;
+    case 'sync':
+      if (showCommandHelp('sync')) break;
+      if (cli.flags.label !== undefined) {
+        if (cli.flags.json)
+          printJsonError('sync', '--label is not supported with sync.', 'INVALID_FLAGS');
+        console.error('Error: --label is not supported with sync. Use --path instead.');
+        process.exit(1);
+      }
+      await handleSync({
+        path: cli.flags.path,
+        all: cli.flags.all,
+        json: cli.flags.json,
+      });
       break;
     case 'status':
       if (showCommandHelp('status')) break;

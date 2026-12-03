@@ -142,6 +142,17 @@ syncthis stop --all
 
 ---
 
+### `syncthis sync`
+
+Syncs right away instead of waiting for the next scheduled cycle. If the background service is running, it runs the cycle; otherwise syncthis syncs directly.
+
+```bash
+syncthis sync
+syncthis sync --all
+```
+
+---
+
 ### `syncthis status`
 
 Shows the current sync status: config, Git info, service state, and health summary.

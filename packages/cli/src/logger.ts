@@ -22,8 +22,10 @@ export function createLogger(options: {
   level: LogLevel;
   logDir: string;
   notify?: boolean;
+  /** Also write log lines to stdout. Disable when stdout carries other output, e.g. JSON. */
+  console?: boolean;
 }): Logger {
-  const { level, logDir, notify = false } = options;
+  const { level, logDir, notify = false, console: toConsole = true } = options;
   const logFile = join(logDir, 'syncthis.log');
   let logDirEnsured = false;
 
@@ -48,7 +50,7 @@ export function createLogger(options: {
     if (LEVEL_ORDER[msgLevel] < LEVEL_ORDER[level]) return;
 
     const line = formatMessage(msgLevel, args);
-    process.stdout.write(`${line}\n`);
+    if (toConsole) process.stdout.write(`${line}\n`);
 
     ensureLogDir();
     appendFileSync(logFile, `${line}\n`);

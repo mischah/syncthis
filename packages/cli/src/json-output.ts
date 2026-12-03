@@ -67,6 +67,14 @@ export interface BatchData {
   }>;
 }
 
+export interface SyncNowData {
+  dirPath: string;
+  via: 'daemon' | 'direct';
+  status: 'no-changes' | 'pulled' | 'synced' | 'conflict' | 'network-error' | 'pending';
+  filesChanged?: number;
+  error?: string;
+}
+
 export interface HealthData {
   dirPath: string;
   status: 'healthy' | 'degraded' | 'unhealthy';

@@ -467,6 +467,10 @@ describe('summarizeGitError', () => {
     );
   });
 
+  it('drops the "Error: " prefix of a stringified error', () => {
+    expect(summarizeGitError('Error: fatal: boom')).toBe('fatal: boom');
+  });
+
   it('falls back to all lines and truncates long messages', () => {
     const long = 'x'.repeat(400);
     const summary = summarizeGitError(long);

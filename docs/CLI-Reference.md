@@ -101,6 +101,25 @@ Stops the background sync service. The service stays installed and can be restar
 
 ---
 
+## `syncthis sync`
+
+Syncs right away instead of waiting for the next scheduled cycle.
+
+- If the background service for the directory is running, syncthis asks it to sync and waits for the result, so two cycles never run at the same time.
+- Otherwise syncthis runs the sync cycle itself, with the directory's configured conflict strategy. With `ask`, conflicts are resolved interactively in the terminal (not with `--all` or `--json`).
+
+Exits with code 1 if the sync ends in a conflict or fails.
+
+**Flags:**
+
+| Flag | Type | Description |
+|------|------|-------------|
+| `--path` | string | Directory to sync. Default: current directory |
+| `--all` | boolean | Sync all registered services, one after another. Mutually exclusive with `--path`. |
+| `--json` | boolean | Output machine-readable JSON. |
+
+---
+
 ## `syncthis status`
 
 Shows the current sync status of a directory, including config, Git info, and service state.
